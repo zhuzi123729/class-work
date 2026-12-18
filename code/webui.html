@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDN 广播业务控制台</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #070d18;
+    --panel: #0f1a2b;
+    --panel-2: #132238;
+    --line: #22344f;
+    --text: #e6edf7;
+    --muted: #8fa3bf;
+    --blue: #3b82f6;
+    --red: #ef4444;
+    --green: #22c55e;
+  }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background:
+      radial-gradient(1100px 700px at 12% -10%, rgba(59,130,246,.22), transparent 60%),
+      radial-gradient(900px 600px at 100% 0%, rgba(239,68,68,.12), transparent 55%),
+      var(--bg);
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 16px 24px;
+    background: rgba(7,13,24,.78);
+    border-bottom: 1px solid #1b2b42;
+    backdrop-filter: blur(12px);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center;
+    font-weight: 800; letter-spacing: .5px; font-size: 13px;
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    box-shadow: 0 8px 24px rgba(37,99,235,.35);
+  }
+  h1 { margin: 0; font-size: 19px; letter-spacing: .3px; }
+  .sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge {
+    font-size: 11px; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--line); background: #0c192b; color: var(--muted);
+    white-space: nowrap;
+  }
+  .badge.ok { border-color: #14532d; background: #0b2416; color: #86efac; }
+  .badge.err { border-color: #7f1d1d; background: #2a1215; color: #fca5a5; }
+  .badge.muted { color: #8fa3bf; }
+  button.badge { font-family: inherit; cursor: pointer; }
+  button.badge:hover { border-color: #3b82f6; color: #dbeafe; }
+
+  main {
+    max-width: 1620px; margin: 0 auto; padding: 18px 22px 24px;
+    display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 18px;
+  }
+  @media (max-width: 1050px) { main { grid-template-columns: 1fr; } }
+
+  .card {
+    background: linear-gradient(180deg, rgba(19,34,56,.92), rgba(12,22,38,.94));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.28);
+  }
+  .left { display: flex; flex-direction: column; gap: 16px; }
+  .right { min-width: 0; }
+  h2 {
+    margin: 0 0 10px; font-size: 12px; font-weight: 700;
+    letter-spacing: 1.4px; text-transform: uppercase; color: #9fb3cf;
+  }
+  .hint { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+  #chat {
+    height: 300px; overflow: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px; border: 1px solid #1b2b42; border-radius: 12px;
+    background: #08111f;
+  }
+  .msg { display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .bubble {
+    max-width: 86%; padding: 8px 11px; border-radius: 12px;
+    font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.user .bubble {
+    background: #1d4ed8; color: #fff; border-bottom-right-radius: 4px;
+  }
+  .msg.bot .bubble {
+    background: var(--panel-2); color: #dbe7f7;
+    border: 1px solid var(--line); border-bottom-left-radius: 4px;
+  }
+  .msg.err .bubble {
+    background: #2a1215; border-color: #7f1d1d; color: #fecaca;
+  }
+  .msg.ok .bubble { border-color: #14532d; }
+
+  .input-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+  textarea {
+    flex: 1; min-height: 54px; resize: vertical;
+    background: #08111f; border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); padding: 9px 11px; font: inherit; font-size: 13px;
+    outline: none; line-height: 1.5;
+  }
+  textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+  button {
+    cursor: pointer; font: inherit; font-size: 13px;
+    border: 1px solid #2b4a72; background: #173154; color: #dbeafe;
+    border-radius: 9px; padding: 8px 12px;
+  }
+  button:hover { background: #1d3d68; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  #send { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 700; min-width: 72px; }
+  #send:hover { background: #1d4ed8; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .chips button { font-size: 12px; padding: 6px 9px; background: #0c192b; color: #a9c1e0; }
+  .chips button:hover { background: #132238; }
+
+  .select-row { display: flex; gap: 8px; align-items: center; }
+  select {
+    flex: 1; background: #08111f; color: var(--text);
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px;
+    font: inherit; font-size: 13px; outline: none;
+  }
+  #buildBtn { background: #0f766e; border-color: #14b8a6; color: #ecfeff; font-weight: 600; }
+  #buildBtn:hover { background: #0d9488; }
+
+  .viz-card { padding: 16px 16px 12px; }
+  .viz-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-bottom: 8px;
+  }
+  .viz-head p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .stat {
+    font-size: 12px; color: #9fb3cf; background: #0c192b;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 9px; white-space: nowrap;
+  }
+  .stat b { color: #dbe7f7; font-weight: 700; margin-right: 4px; }
+
+  .svg-wrap {
+    background: #08111f; border: 1px solid #1b2b42; border-radius: 14px;
+    padding: 4px; overflow: hidden;
+  }
+  #topo { display: block; width: 100%; height: auto; }
+
+  .edge { stroke: #2b405c; stroke-width: 1.5; stroke-dasharray: 5 7; }
+  .tree-edge {
+    stroke: #ef4444; stroke-width: 5.5; stroke-linecap: round;
+    filter: drop-shadow(0 0 4px rgba(239,68,68,.45));
+  }
+  .node { fill: #0b1627; stroke: #4b6b92; stroke-width: 2; }
+  .node-label {
+    fill: #dbe7f7; font-size: 13px; font-weight: 700;
+    text-anchor: middle; dominant-baseline: central;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .host-link { stroke: #334155; stroke-width: 1.4; }
+  .host { fill: #2563eb; stroke: #93c5fd; stroke-width: 2; }
+  .host.dest { fill: #2563eb; stroke: #93c5fd; }
+  .host.source {
+    fill: #22c55e; stroke: #bbf7d0; stroke-width: 3;
+    filter: drop-shadow(0 0 7px rgba(34,197,94,.85));
+  }
+  .host-label {
+    fill: #93a9c7; font-size: 11px; text-anchor: middle;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 16px;
+    padding: 10px 4px 2px; font-size: 12px; color: #9fb3cf;
+  }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot.source { background: #22c55e; }
+  .dot.dest { background: #2563eb; }
+  .line { width: 22px; height: 0; display: inline-block; border-top: 3px solid #ef4444; }
+  .line.cut { border-top: 2px dashed #2b405c; }
+
+  footer {
+    text-align: center; padding: 0 0 22px;
+    font-size: 11px; color: #5f7592;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">SDN</div>
+    <div>
+      <h1>广播业务控制台</h1>
+      <p class="sub">自然语言控制 · Kruskal 广播树 · 4×5 拓扑可视化</p>
+    </div>
+  </div>
+  <div class="badges">
+    <span class="badge ok" id="httpsBadge">HTTPS</span>
+    <span class="badge muted" id="ryuBadge">Ryu 检测中</span>
+    <span class="badge muted" id="llmBadge">规则解析</span>
+    <button class="badge" id="llmTestBtn" type="button">测试 LLM</button>
+  </div>
+</header>
+
+<main>
+  <section class="left">
+    <div class="card">
+      <h2>自然语言控制</h2>
+      <div id="chat" aria-live="polite"></div>
+      <div class="input-row">
+        <textarea id="cmd" rows="2" placeholder="例如：以 h1 为源建树 / 查看状态 / 清除广播"></textarea>
+        <button id="send" type="button">发送</button>
+      </div>
+      <div class="chips">
+        <button type="button" data-text="以 h1 为源建树">以 h1 为源建树</button>
+        <button type="button" data-text="查看状态">查看状态</button>
+        <button type="button" data-text="查看广播树">查看广播树</button>
+        <button type="button" data-text="清除广播">清除广播</button>
+        <button type="button" data-text="泛洪对照">泛洪对照</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>快速建树</h2>
+      <div class="select-row">
+        <select id="srcSelect" aria-label="选择源主机"></select>
+        <button id="buildBtn" type="button">用所选源建树</button>
+      </div>
+      <p class="hint">
+        源主机 h1~h20 对应 10.0.0.1~10.0.0.20。建树前请先在 Mininet 里执行
+        <code>pingall</code>，让控制器发现主机；否则会提示“源主机还没被发现”。
+      </p>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="card viz-card">
+      <div class="viz-head">
+        <div>
+          <h2 style="margin-bottom:4px">广播树高亮</h2>
+          <p>红色为 Kruskal 树边，灰色虚线为被剪掉的 12 条边；绿色为源主机，蓝色为其余 19 台。</p>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="svg-wrap">
+        <svg id="topo" viewBox="0 0 1000 760" role="img"
+             aria-label="4×5 网格拓扑与广播树高亮"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="dot source"></i>源主机</span>
+        <span><i class="dot dest"></i>其余 19 台</span>
+        <span><i class="line"></i>树边（有向）</span>
+        <span><i class="line cut"></i>被剪掉的边</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>HTTPS 自签名证书 · 仅用于实验环境 · 数据来自 Ryu /bcast/tree</footer>
+
+<script>
+  const NS = "http://www.w3.org/2000/svg";
+  const HOSTS = Array.from({ length: 20 }, (_, i) => "h" + (i + 1));
+  const $ = (sel) => document.querySelector(sel);
+
+  let lastSource = null;
+  let currentTree = null;
+  let busy = false;
+  let gBase = null;
+  let gTree = null;
+  let gNodes = null;
+
+  function pos(n) {
+    const i = Number(n) - 1;
+    return { x: 100 + (i % 5) * 195, y: 95 + Math.floor(i / 5) * 155 };
+  }
+
+  function el(tag, attrs) {
+    const node = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach((k) => node.setAttribute(k, attrs[k]));
+    return node;
+  }
+
+  function drawBase() {
+    const svg = $("#topo");
+    svg.innerHTML = "";
+
+    const defs = el("defs");
+    defs.innerHTML =
+      '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" ' +
+      'markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444"></path></marker>';
+    svg.appendChild(defs);
+
+    gBase = el("g");
+    gTree = el("g");
+    gNodes = el("g");
+
+    for (let i = 1; i <= 20; i++) {
+      const p = pos(i);
+      if (i % 5 !== 0) {
+        const q = pos(i + 1);
+        gBase.appendChild(el("line", { x1: p.x, y1: p.y, x2: q.x, y2: q.y, class: "edge" }));
+      }
+      if (i <= 15) {
+        const q = pos(i + 5);
+        gBase.appendChild(el("line", { x1: p.x, y1: p.y, x2: q.x, y2: q.y, class: "edge" }));
+      }
+    }
+
+    for (let i = 1; i <= 20; i++) {
+      const p = pos(i);
+      const g = el("g", { "data-switch": "s" + i });
+      g.appendChild(el("circle", { cx: p.x, cy: p.y, r: 26, class: "node" }));
+      const label = el("text", { x: p.x, y: p.y, class: "node-label" });
+      label.textContent = "s" + i;
+      g.appendChild(label);
+
+      g.appendChild(el("line", {
+        x1: p.x, y1: p.y + 26, x2: p.x, y2: p.y + 48, class: "host-link"
+      }));
+      const host = el("circle", {
+        cx: p.x, cy: p.y + 58, r: 10, class: "host", "data-host": "h" + i
+      });
+      g.appendChild(host);
+      const hLabel = el("text", { x: p.x, y: p.y + 82, class: "host-label" });
+      hLabel.textContent = "h" + i;
+      g.appendChild(hLabel);
+
+      gNodes.appendChild(g);
+    }
+
+    svg.appendChild(gBase);
+    svg.appendChild(gTree);
+    svg.appendChild(gNodes);
+  }
+
+  function updateStats(tree, srcHost) {
+    const stats = $("#stats");
+    if (!tree || !tree["边"] || !tree["边"].length) {
+      stats.innerHTML = '<span class="stat"><b>状态</b> 尚未建树</span>';
+      return;
+    }
+    const m = tree["指标"] || {};
+    const k = m["Kruskal"] || {};
+    const root = tree["根交换机"] || "—";
+    const host = srcHost || (root.startsWith("s") ? root.replace("s", "h") : "—");
+    const edges = tree["边"].length;
+    const weight = k["总权重"] !== undefined ? k["总权重"] : "—";
+    const flowmod = m["FlowMod_合计"] !== undefined ? m["FlowMod_合计"] : "—";
+    stats.innerHTML =
+      '<span class="stat"><b>源</b> ' + host + " (" + root + ")</span>" +
+      '<span class="stat"><b>树边</b> ' + edges + "</span>" +
+      '<span class="stat"><b>总权重</b> ' + weight + "</span>" +
+      '<span class="stat"><b>FlowMod</b> ' + flowmod + "</span>";
+  }
+
+  function drawTree(tree, src) {
+    drawBase();
+    const edges = (tree && tree["边"]) || [];
+    if (!edges.length) {
+      updateStats(null);
+      return;
+    }
+
+    const root = tree["根交换机"] || null;
+    const srcHost = src || (root ? root.replace("s", "h") : null);
+
+    const adj = {};
+    edges.forEach((item) => {
+      const label = item["边"] || "";
+      const parts = label.split("-");
+      if (parts.length !== 2) return;
+      const a = parts[0].trim();
+      const b = parts[1].trim();
+      if (!adj[a]) adj[a] = [];
+      if (!adj[b]) adj[b] = [];
+      adj[a].push(b);
+      adj[b].push(a);
+    });
+
+    const parent = new Map();
+    if (root) {
+      parent.set(root, null);
+      const queue = [root];
+      while (queue.length) {
+        const u = queue.shift();
+        (adj[u] || []).forEach((v) => {
+          if (!parent.has(v)) {
+            parent.set(v, u);
+            queue.push(v);
+          }
+        });
+      }
+    }
+
+    edges.forEach((item) => {
+      const label = item["边"] || "";
+      const parts = label.split("-");
+      if (parts.length !== 2) return;
+      let from = parts[0].trim();
+      let to = parts[1].trim();
+      if (parent.get(parts[0]) === parts[1]) {
+        from = parts[1];
+        to = parts[0];
+      } else if (parent.get(parts[1]) === parts[0]) {
+        from = parts[0];
+        to = parts[1];
+      }
+      const p = pos(from.replace("s", ""));
+      const q = pos(to.replace("s", ""));
+      gTree.appendChild(el("line", {
+        x1: p.x, y1: p.y, x2: q.x, y2: q.y,
+        class: "tree-edge", "marker-end": "url(#arrow)"
+      }));
+    });
+
+    gNodes.querySelectorAll(".host").forEach((c) => {
+      c.classList.remove("source", "dest");
+      c.classList.add("dest");
+    });
+    if (srcHost) {
+      const circle = gNodes.querySelector('.host[data-host="' + srcHost + '"]');
+      if (circle) {
+        circle.classList.remove("dest");
+        circle.classList.add("source");
+      }
+    }
+
+    updateStats(tree, srcHost);
+  }
+
+  function addMsg(role, text, cls) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + role + (cls ? " " + cls : "");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    const chat = $("#chat");
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+    return wrap;
+  }
+
+  function removePending() {
+    const p = document.getElementById("pending");
+    if (p) p.remove();
+  }
+
+  async function send(text) {
+    if (!text || busy) return;
+    if (/泛洪|flood/i.test(text) && !confirm(
+      "泛洪对照会在 4×5 网格的 12 个环上产生广播风暴，可能把 Mininet 打挂。\n" +
+      "只建议发 1~2 个包并立刻清除。继续？"
+    )) return;
+    busy = true;
+    $("#send").disabled = true;
+    addMsg("user", text);
+    if ($("#cmd").value.trim() === text) $("#cmd").value = "";
+    const pending = addMsg("bot", "处理中…");
+    pending.id = "pending";
+
+    try {
+      const resp = await fetch("/api/command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text, last_source: lastSource })
+      });
+      const res = await resp.json();
+      removePending();
+      addMsg("bot", res.message || (res.ok ? "完成" : "执行失败"), res.ok ? "ok" : "err");
+
+      if (res.ok) {
+        if (res.src) {
+          lastSource = res.src;
+          $("#srcSelect").value = res.src;
+        }
+        if (res.action === "build" && res.tree) {
+          currentTree = res.tree;
+          drawTree(res.tree, res.src);
+        } else if (res.action === "tree" && res.tree) {
+          currentTree = res.tree;
+          drawTree(res.tree, res.src || lastSource);
+        } else if (res.action === "clear" || res.action === "flood") {
+          currentTree = null;
+          drawBase();
+          updateStats(null);
+        }
+      }
+      refreshHealth();
+    } catch (err) {
+      removePending();
+      addMsg("bot", "网络错误：" + err, "err");
+    } finally {
+      busy = false;
+      $("#send").disabled = false;
+    }
+  }
+
+  async function refreshHealth() {
+    try {
+      const h = await (await fetch("/api/health")).json();
+      const llm = $("#llmBadge");
+      llm.textContent = h.llm ? ("LLM · " + (h.llm_model || "已启用")) : "规则解析";
+      llm.className = "badge " + (h.llm ? "ok" : "muted");
+      llm.title = h.llm
+        ? ((h.llm_provider || "") + " · " + (h.llm_base || ""))
+        : "未配置 LLM";
+
+      const s = await (await fetch("/api/status")).json();
+      const ryu = $("#ryuBadge");
+      if (s && s["错误"]) {
+        ryu.textContent = "Ryu 离线";
+        ryu.className = "badge err";
+      } else {
+        ryu.textContent = "Ryu 在线 · " + (s["交换机"] !== undefined ? s["交换机"] : 0) + " 台";
+        ryu.className = "badge ok";
+      }
+    } catch (err) {
+      const ryu = $("#ryuBadge");
+      ryu.textContent = "Ryu 检测失败";
+      ryu.className = "badge err";
+    }
+  }
+
+  async function refreshTree() {
+    try {
+      const tree = await (await fetch("/api/tree")).json();
+      if (tree && tree["边"] && tree["边"].length) {
+        currentTree = tree;
+        drawTree(tree, lastSource);
+      } else {
+        drawBase();
+        updateStats(null);
+      }
+    } catch (err) {
+      drawBase();
+      updateStats(null);
+    }
+  }
+
+  async function testLLM() {
+    addMsg("user", "测试 LLM API");
+    const pending = addMsg("bot", "正在请求模型…");
+    pending.id = "pending";
+    try {
+      const res = await (await fetch("/api/llm/test")).json();
+      removePending();
+      addMsg("bot", res.message || (res.ok ? "LLM 可用" : "LLM 不可用"), res.ok ? "ok" : "err");
+      refreshHealth();
+    } catch (err) {
+      removePending();
+      addMsg("bot", "测试失败：" + err, "err");
+    }
+  }
+
+  function init() {
+    const select = $("#srcSelect");
+    HOSTS.forEach((h) => {
+      const opt = document.createElement("option");
+      opt.value = h;
+      opt.textContent = h;
+      select.appendChild(opt);
+    });
+    select.value = "h1";
+
+    $("#send").addEventListener("click", () => {
+      const text = $("#cmd").value.trim();
+      if (text) send(text);
+    });
+    $("#cmd").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        $("#send").click();
+      }
+    });
+    document.querySelectorAll(".chips button").forEach((btn) => {
+      btn.addEventListener("click", () => send(btn.dataset.text));
+    });
+    $("#buildBtn").addEventListener("click", () => {
+      send("以 " + select.value + " 为源建树");
+    });
+    $("#llmTestBtn").addEventListener("click", testLLM);
+
+    drawBase();
+    updateStats(null);
+    addMsg("bot", "你好，我是广播业务助手。可以直接说：“以 h1 为源建树”。建树前请先在 Mininet 里 pingall，让控制器发现主机。");
+    refreshHealth();
+    refreshTree();
+    setInterval(refreshHealth, 5000);
+  }
+
+  init();
+</script>
+</body>
+</html>

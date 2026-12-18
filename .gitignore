@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+llm_config.json
+*_cert.pem
+*_key.pem
+*.pem
+.venv/
+venv/
+.DS_Store
+*.log
